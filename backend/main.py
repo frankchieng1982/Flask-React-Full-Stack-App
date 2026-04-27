@@ -1,4 +1,5 @@
 from flask import request, jsonify
+from sqlalchemy import inspect, text
 from config import app, db
 from models import Contact
 
@@ -85,8 +86,22 @@ def toggle_favorite(user_id):
         "favorite": contact.favorite
     }), 200
 
-if __name__ == "__main__":
+def init_database():
     with app.app_context():
         db.create_all()
-    
+        
+        inspector = inspect(db.engine)
+        columns = [col['name'] for col in inspector.get_columns('contact')]
+        
+        if 'favorite' not in columns:
+            print("Adding 'favorite' column to contact table...")
+            with db.engine.connect() as connection:
+                connection.execute(text("ALTER TABLE contact ADD COLUMN favorite BOOLEAN DEFAULT 0 NOT NULL"))
+                connection.commit()
+            print("Database migration completed: 'favorite' column added.")
+        else:
+            print("Database is up to date.")
+
+if __name__ == "__main__":
+    init_database()
     app.run(debug=True)
