@@ -3,8 +3,21 @@ from config import app, db
 from models import Contact
 
 @app.route("/contacts", methods=["GET"])
-def get_context():
-    contacts = Contact.query.all()
+def get_contacts():
+    search_query = request.args.get("search", "")
+    
+    query = Contact.query
+    
+    if search_query:
+        query = query.filter(
+            db.or_(
+                Contact.first_name.ilike(f"%{search_query}%"),
+                Contact.last_name.ilike(f"%{search_query}%"),
+                Contact.email.ilike(f"%{search_query}%")
+            )
+        )
+    
+    contacts = query.order_by(Contact.favorite.desc(), Contact.id.asc()).all()
     json_contacts = list(map(lambda x: x.to_json(), contacts))
     return jsonify({"contacts": json_contacts})
 
@@ -56,6 +69,21 @@ def delete_contact(user_id):
     db.session.commit()
 
     return jsonify({"message": "User deleted!"}), 200
+
+@app.route("/toggle_favorite/<int:user_id>", methods=["PATCH"])
+def toggle_favorite(user_id):
+    contact = Contact.query.get(user_id)
+
+    if not contact:
+        return jsonify({"message": "User not found"}), 404
+    
+    contact.favorite = not contact.favorite
+    db.session.commit()
+
+    return jsonify({
+        "message": "Favorite status updated.",
+        "favorite": contact.favorite
+    }), 200
 
 if __name__ == "__main__":
     with app.app_context():
