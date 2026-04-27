@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import ContactList from "./ContactList";
 import ContactForm from "./ContactForm";
 import "./App.css";
@@ -7,16 +7,29 @@ function App() {
   const [contacts, setContacts] = useState([]);
   const [isModalOpened, setIsModalOpened] = useState(false);
   const [currentContact, setCurrentContact] = useState({});
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const fetchContacts = useCallback(async (query = "") => {
+    const searchParam = query ? `?search=${encodeURIComponent(query)}` : "";
+    const response = await fetch(`http://127.0.0.1:5000/contacts${searchParam}`);
+    const data = await response.json();
+    setContacts(data.contacts);
+  }, []);
 
   useEffect(() => {
     fetchContacts();
-  }, []);
+  }, [fetchContacts]);
 
-  const fetchContacts = async () => {
-    const response = await fetch("http://127.0.0.1:5000/contacts");
-    const data = await response.json();
-    setContacts(data.contacts);
-    console.log(data.contacts);
+  useEffect(() => {
+    const debounceTimer = setTimeout(() => {
+      fetchContacts(searchQuery);
+    }, 300);
+
+    return () => clearTimeout(debounceTimer);
+  }, [searchQuery, fetchContacts]);
+
+  const handleSearch = (query) => {
+    setSearchQuery(query);
   };
 
   const closeModal = () => {
@@ -36,17 +49,21 @@ function App() {
 
   const onUpdate = () => {
     closeModal();
-    fetchContacts();
+    fetchContacts(searchQuery);
   };
 
   return (
-    <>
+    <div className="app-container">
       <ContactList
         contacts={contacts}
         updateContact={openEditModal}
-        updateCallback={onUpdate}
+        updateCallback={() => fetchContacts(searchQuery)}
+        onSearch={handleSearch}
+        searchQuery={searchQuery}
       />
-      <button onClick={openCreateModal}>Create New Contact</button>
+      <button onClick={openCreateModal} className="create-btn">
+        Create New Contact
+      </button>
       {isModalOpened && (
         <div className="modal">
           <div className="modal-content">
@@ -60,7 +77,7 @@ function App() {
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }
 
